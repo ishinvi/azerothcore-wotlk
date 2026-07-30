@@ -1,0 +1,22 @@
+# Reproducible module set for the small-group Mythic+ realm.
+#
+# Core remote: https://github.com/mod-playerbots/azerothcore-wotlk.git
+# Core branch: Playerbot
+# Core commit: ceeb3116ebedf4b35f12b75e5481b6ddd0de7a89
+# Compatibility: MMAP_VERSION 20 (matches AzerothCore f839009e9 and the deployed mmaps)
+#
+# Format: directory URL commit
+
+mod-playerbots https://github.com/mod-playerbots/mod-playerbots.git 3fa1c1e49f8f1324b72461e576bce7c89b0a6521
+mod-mythic-plus https://github.com/silviu20092/mod-mythic-plus.git e2a487d358c1c1c562d686f53a3e269b2cf1b8c5
+mod-aoe-loot https://github.com/azerothcore/mod-aoe-loot.git b5c663572d936985c19dc8b499ecea60e1da570d
+mod-transmog https://github.com/azerothcore/mod-transmog.git 0d85cbc53d63ce2df8527169ce6ae47f5f6f6ba8
+mod-reset-raid-cooldowns https://github.com/sogladev/mod-reset-raid-cooldowns.git fd2391fb8755673270c982846a29bb3bf5648969
+mod-solo-lfg https://github.com/azerothcore/mod-solo-lfg.git 3821fe1d108ade8d2b7ad6611e41154e05864c65
+mod-ah-bot-plus https://github.com/NathanHandley/mod-ah-bot-plus.git f685832994c825f90aa5a3dc0e1620aa568e875b
+mod-item-upgrade https://github.com/silviu20092/mod-item-upgrade.git e00d639e7e793c68011b92ac839a49ef28bdbc46
+mod-account-achievements https://github.com/azerothcore/mod-account-achievements.git bfbe3677635feeef823057964e028e023633115a
+mod-instance-reset https://github.com/azerothcore/mod-instance-reset.git 1e2c20770f40f5382348b7649291371f47c86812
+
+# Deferred until Mythic+ and item-upgrade balance is validated:
+# mod-random-enchants https://github.com/azerothcore/mod-random-enchants.git
