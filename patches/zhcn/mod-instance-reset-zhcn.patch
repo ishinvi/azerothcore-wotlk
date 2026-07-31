@@ -1,0 +1,90 @@
+diff --git a/src/instance_reset.cpp b/src/instance_reset.cpp
+index 80a82d8..23fc875 100644
+--- a/src/instance_reset.cpp
++++ b/src/instance_reset.cpp
+@@ -37,12 +37,16 @@ void InstanceResetAnnouncer::OnPlayerLogin(Player* player)
+             case LOCALE_koKR:
+             case LOCALE_frFR:
+             case LOCALE_deDE:
+-            case LOCALE_zhCN:
+             case LOCALE_zhTW:
+             {
+                 message = "This server is running the |cff4CFF00Instance Reset |rmodule.";
+                 break;
+             }
++            case LOCALE_zhCN:
++            {
++                message = "本服务器已启用 |cff4CFF00副本重置|r 模块。";
++                break;
++            }
+             case LOCALE_esES:
+             case LOCALE_esMX:
+             {
+@@ -74,13 +78,18 @@ bool InstanceReset::OnGossipHello(Player* player, Creature* creature)
+         case LOCALE_koKR:
+         case LOCALE_frFR:
+         case LOCALE_deDE:
+-        case LOCALE_zhCN:
+         case LOCALE_zhTW:
+         {
+             gossipText = "I would like to remove my instance saves.";
+             message = "Greetings $n. This is an npc that allows you to reset instance ids, allowing you to re-enter, without the need to wait for the reset time to expire. It was developed by the AzerothCore community.";
+             break;
+         }
++        case LOCALE_zhCN:
++        {
++            gossipText = "我想重置已保存的副本进度。";
++            message = "你好，$n。我可以清除你的副本进度，让你无需等待系统重置时间即可再次进入。当前所在副本不会被重置。";
++            break;
++        }
+         case LOCALE_esES:
+         case LOCALE_esMX:
+         {
+@@ -113,7 +122,8 @@ bool InstanceReset::OnGossipHello(Player* player, Creature* creature)
+                 if (player->HasItemCount(token, count, true))
+                     AddGossipItemFor(player, GOSSIP_ICON_CHAT, gossipText, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                 else
+-                    creature->Whisper("You do not have the required items or token.", LANG_UNIVERSAL, player);
++                    creature->Whisper(player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_zhCN
++                        ? "你没有足够的重置代币。" : "You do not have the required items or token.", LANG_UNIVERSAL, player);
+                 break;
+             }
+ 
+@@ -122,7 +132,8 @@ bool InstanceReset::OnGossipHello(Player* player, Creature* creature)
+                 if (player->GetMoney() >= money)
+                     AddGossipItemFor(player, GOSSIP_ICON_CHAT, gossipText, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                 else
+-                    creature->Whisper("You don't have enough money.", LANG_UNIVERSAL, player);
++                    creature->Whisper(player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_zhCN
++                        ? "你的金币不足。" : "You don't have enough money.", LANG_UNIVERSAL, player);
+                 break;
+             }
+ 
+@@ -131,7 +142,8 @@ bool InstanceReset::OnGossipHello(Player* player, Creature* creature)
+                 if ((player->HasItemCount(token, count, true)) && ((player->GetMoney() >= money)))
+                     AddGossipItemFor(player, GOSSIP_ICON_CHAT, gossipText, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                 else
+-                    creature->Whisper("The reset requires a token and money.", LANG_UNIVERSAL, player);
++                    creature->Whisper(player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_zhCN
++                        ? "重置需要代币和金币。" : "The reset requires a token and money.", LANG_UNIVERSAL, player);
+                 break;
+             }
+ 
+@@ -178,12 +190,16 @@ bool InstanceReset::OnGossipSelect(Player* player, Creature* creature, uint32 /*
+             case LOCALE_koKR:
+             case LOCALE_frFR:
+             case LOCALE_deDE:
+-            case LOCALE_zhCN:
+             case LOCALE_zhTW:
+             {
+                 creatureWhisper = "Your instances have been reset.";
+                 break;
+             }
++            case LOCALE_zhCN:
++            {
++                creatureWhisper = "你的副本进度已重置。";
++                break;
++            }
+             case LOCALE_esES:
+             case LOCALE_esMX:
+             {

@@ -1,0 +1,197 @@
+diff --git a/src/gossip_support.cpp b/src/gossip_support.cpp
+index bb3fab1..18356f7 100644
+--- a/src/gossip_support.cpp
++++ b/src/gossip_support.cpp
+@@ -7,6 +7,114 @@
+ #include "ScriptedGossip.h"
+ #include "gossip_support.h"
+ 
++namespace
++{
++void ReplaceAll(std::string& text, std::string_view from, std::string_view to)
++{
++    std::size_t position = 0;
++    while ((position = text.find(from, position)) != std::string::npos)
++    {
++        text.replace(position, from.size(), to.data(), to.size());
++        position += to.size();
++    }
++}
++
++std::string LocalizeMythicText(Player const* player, std::string text)
++{
++    if (player->GetSession()->GetSessionDbLocaleIndex() != LOCALE_zhCN)
++        return text;
++
++    static std::pair<std::string_view, std::string_view> const translations[] =
++    {
++        {"Some Mythic levels can have a set number of random affixes that will be chosen from this pool. Random affixes are shuffled with each server restart.",
++            "部分神话等级会从以下词缀池中抽取指定数量的随机词缀。每次服务器重启后会重新随机。"},
++        {"NO REWARDS RECEIVED - TIMER LIMIT EXCEEDED", "未获得奖励——超过时限"},
++        {"TIMER WAS BEATEN - REWARDS RECEIVED", "在时限内完成——已获得奖励"},
++        {"Run did not end (yet, or orphaned instance)", "挑战尚未结束（或副本记录已失效）"},
++        {"Current dungeon Mythic Plus level (based on leader): ", "当前副本神话等级（以队长为准）："},
++        {"Periodically summons lightning spheres that deal huge damage to players if not killed fast [", "周期性召唤闪电球；若不尽快击杀，将对玩家造成巨额伤害［"},
++        {"Nearby enemies can cast entangling roots on players, freezing them in place and dealing damage", "附近敌人可对玩家施放纠缠根须，使其定身并受到伤害"},
++        {"Enemies (including bosses) can randomly enrage while in combat", "敌人（包括首领）在战斗中可能随机狂暴"},
++        {"Trash enemies can spawn a copy of each other", "普通敌人可能生成自己的复制体"},
++        {"Random explosions deal damage to players", "随机爆炸会对玩家造成伤害"},
++        {"List of all Mythic Plus capable dungeons", "查看所有支持神话秘境的地下城"},
++        {"See the list of possible random affixes -->", "查看可能出现的随机词缀列表 →"},
++        {"Reset Mythic Plus level [CURRENT: ", "重置神话等级［当前："},
++        {"Randomly generated affixes for Mythic Level ", "神话等级的随机词缀："},
++        {"Mythic Plus standings refresh in: ", "神话秘境排行榜刷新倒计时："},
++        {"Mythic Plus top timers for ", "神话秘境最佳用时："},
++        {"Click to choose Mythic Level ", "点击选择神话等级 "},
++        {"Time limit to get rewards: ", "获得奖励的时限："},
++        {"Acquire Mythic Plus keystone", "领取神话秘境钥石"},
++        {"Mythic Plus standings -->", "神话秘境排行榜 →"},
++        {"Selected Mythic Plus level: ", "已选择的神话等级："},
++        {"ALL Mythic Plus levels", "全部神话等级"},
++        {"Choose Mythic Plus level", "选择神话等级"},
++        {"No Mythic Plus level set", "尚未设置神话等级"},
++        {"Mythic Plus run for ", "神话秘境挑战："},
++        {"Pool of random affixes:", "随机词缀池："},
++        {"Random affixes are shuffled with each server restart.", "每次服务器重启后会重新随机。"},
++        {"Health increased by ", "生命值提高 "},
++        {"All enemies deal ", "所有敌人造成的伤害提高 "},
++        {"chance per each creature", "每个生物的触发概率"},
++        {"chance to spawn every ", "生成概率；检测间隔 "},
++        {"trash and bosses", "普通敌人和首领"},
++        {"bosses only", "仅首领"},
++        {"trash only", "仅普通敌人"},
++        {"random affixes set -->", "个随机词缀 →"},
++        {" [AVAILABLE NOW]", "［现在可领取］"},
++        {" [AVAILABLE IN ", "［可领取倒计时："},
++        {" [RANDOMLY GENERATED]", "［随机生成］"},
++        {" [LEADER OFFLINE]", "［队长离线］"},
++        {" [NOT REWARDED]", "［未获奖励］"},
++        {" [RANDOM AFFIXES: ", "［随机词缀："},
++        {" [TOTAL RUNS: ", "［挑战次数："},
++        {" [REWARDED]", "［已获奖励］"},
++        {" [DURATION: ", "［用时："},
++        {" [PLAYERS: ", "［玩家："},
++        {" [M+ LEVEL ", "［神话等级 "},
++        {" [UTC TIME]", "［UTC 时间］"},
++        {" [HEROIC]", "［英雄］"},
++        {" [NORMAL]", "［普通］"},
++        {" [LIMIT: ", "［时限："},
++        {"HEROIC ONLY]", "仅英雄］"},
++        {"NORMAL/HEROIC]", "普通／英雄］"},
++        {"NORMAL]", "普通］"},
++        {"NOT FINISHED", "未完成"},
++        {"NO DEATHS", "无人死亡"},
++        {"NONE (0)", "无（0）"},
++        {"NONE", "无"},
++        {"-- REWARDS --", "—— 奖励 ——"},
++        {"!!! SYSTEM IS NOT ACTIVE !!!", "！！！系统未启用！！！"},
++        {"Run started at ", "开始时间："},
++        {"Run ended at ", "结束时间："},
++        {"Deaths: ", "死亡次数："},
++        {". Time penalty: ", "；时间惩罚："},
++        {" downed at ", " 击杀时间："},
++        {" [took ", "［耗时 "},
++        {"Mythic level ", "神话等级 "},
++        {"Affix ", "词缀 "},
++        {" random affix(es)", " 个随机词缀"},
++        {" affix(es)", " 个词缀"},
++        {"Gold: ", "金币："},
++        {" at level ", "，等级 "},
++        {" has ", "包含 "},
++        {"：ALL", "：全部"},
++        {"Nevermind...", "暂时不用。"},
++        {"Mythic Plus", "神话秘境"},
++        {"[Next] ->", "［下一页］→"},
++        {"<- [Back]", "←［返回］"},
++        {"<- [First Page]", "←［第一页］"},
++        {"NOTHING ON THIS PAGE", "本页没有内容"}
++    };
++
++    for (auto const& [english, chinese] : translations)
++        ReplaceAll(text, english, chinese);
++
++    return text;
++}
++}
++
+ GossipSupport::GossipSupport()
+ {
+ 
+@@ -94,8 +202,10 @@ bool GossipSupport::TakePagedDataAction(Player* player, Creature* /*creature*/,
+ 
+ void GossipSupport::NoPagedData(Player* player, const PagedData& /*pagedData*/) const
+ {
+-    AddGossipItemFor(player, GOSSIP_ICON_CHAT, "|cffb50505NOTHING ON THIS PAGE|r", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+-    AddGossipItemFor(player, GOSSIP_ICON_CHAT, "<- [First Page]", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
++    AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeMythicText(player, "|cffb50505NOTHING ON THIS PAGE|r"),
++        GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
++    AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeMythicText(player, "<- [First Page]"), GOSSIP_SENDER_MAIN,
++        GOSSIP_ACTION_INFO_DEF);
+ }
+ 
+ bool GossipSupport::_AddPagedData(Player* player, const PagedData& pagedData, uint32 page) const
+@@ -115,12 +225,15 @@ bool GossipSupport::_AddPagedData(Player* player, const PagedData& pagedData, ui
+     _AddMainPageInfo(player, lowIndex, highIndex, data);
+ 
+     if (page + 1 < pagedData.totalPages)
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "[Next] ->", GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page + 1);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeMythicText(player, "[Next] ->"), GOSSIP_SENDER_MAIN + 2,
++            GOSSIP_ACTION_INFO_DEF + page + 1);
+ 
+     if (pagedData.backMenu)
+     {
+         uint32 pageZeroSender = _PageZeroSender(pagedData);
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "<- [Back]", page == 0 ? pageZeroSender : GOSSIP_SENDER_MAIN + 2, page == 0 ? GOSSIP_ACTION_INFO_DEF : GOSSIP_ACTION_INFO_DEF + page - 1);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeMythicText(player, "<- [Back]"),
++            page == 0 ? pageZeroSender : GOSSIP_SENDER_MAIN + 2,
++            page == 0 ? GOSSIP_ACTION_INFO_DEF : GOSSIP_ACTION_INFO_DEF + page - 1);
+     }
+ 
+     return true;
+@@ -131,7 +244,8 @@ void GossipSupport::_AddMainPageInfo(Player* player, uint32 lowIndex, uint32 hig
+     for (uint32 i = lowIndex; i <= highIndex; i++)
+     {
+         const Identifier* identifier = data[i];
+-        AddGossipItemFor(player, identifier->optionIcon, identifier->uiName, GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + identifier->id);
++        AddGossipItemFor(player, identifier->optionIcon, LocalizeMythicText(player, identifier->uiName),
++            GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + identifier->id);
+     }
+ }
+ 
+diff --git a/src/mythic_plus_npc_support.cpp b/src/mythic_plus_npc_support.cpp
+index aee6c16..b450e62 100644
+--- a/src/mythic_plus_npc_support.cpp
++++ b/src/mythic_plus_npc_support.cpp
+@@ -635,11 +635,13 @@ bool MythicPlusNpcSupport::TakePagedDataAction(Player* player, Creature* creatur
+         {
+             if (sMythicPlus->SetCurrentMythicPlusLevel(player, 0))
+             {
+-                MythicPlus::BroadcastToPlayer(player, "Your Mythic Plus level was reset!");
++                MythicPlus::BroadcastToPlayer(player, player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_zhCN
++                    ? "你的神话等级已重置！" : "Your Mythic Plus level was reset!");
+                 MythicPlus::Utils::VisualFeedback(player);
+             }
+             else
+-                MythicPlus::BroadcastToPlayer(player, "You can't reset your Mythic Plus level while in a group.");
++                MythicPlus::BroadcastToPlayer(player, player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_zhCN
++                    ? "组队状态下无法重置神话等级。" : "You can't reset your Mythic Plus level while in a group.");
+ 
+             CloseGossipMenuFor(player);
+             return true;
+@@ -689,11 +691,14 @@ bool MythicPlusNpcSupport::TakePagedDataAction(Player* player, Creature* creatur
+         {
+             if (sMythicPlus->SetCurrentMythicPlusLevel(player, chosenMythicLevel))
+             {
+-                MythicPlus::BroadcastToPlayer(player, "Your Mythic Plus level was set to " + Acore::ToString(chosenMythicLevel));
++                MythicPlus::BroadcastToPlayer(player, player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_zhCN
++                    ? "你的神话等级已设置为 " + Acore::ToString(chosenMythicLevel)
++                    : "Your Mythic Plus level was set to " + Acore::ToString(chosenMythicLevel));
+                 MythicPlus::Utils::VisualFeedback(player);
+             }
+             else
+-                MythicPlus::BroadcastToPlayer(player, "You can't set your Mythic Plus level while in a group.");
++                MythicPlus::BroadcastToPlayer(player, player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_zhCN
++                    ? "组队状态下无法设置神话等级。" : "You can't set your Mythic Plus level while in a group.");
+ 
+             CloseGossipMenuFor(player);
+             return true;

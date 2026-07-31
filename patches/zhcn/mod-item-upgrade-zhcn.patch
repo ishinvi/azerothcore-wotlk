@@ -1,0 +1,544 @@
+diff --git a/src/item_upgrade.cpp b/src/item_upgrade.cpp
+index 8a32f7b..3ff4134 100644
+--- a/src/item_upgrade.cpp
++++ b/src/item_upgrade.cpp
+@@ -5,6 +5,7 @@
+ #include <numeric>
+ #include <iomanip>
+ #include <cmath>
++#include <string_view>
+ #include "Item.h"
+ #include "Config.h"
+ #include "Tokenize.h"
+@@ -34,6 +35,170 @@ ItemUpgrade* ItemUpgrade::instance()
+     return &instance;
+ }
+ 
++std::string ItemUpgrade::LocalizeText(const Player* player, std::string text)
++{
++    if (player->GetSession()->GetSessionDbLocaleIndex() != LOCALE_zhCN)
++        return text;
++
++    static std::pair<std::string_view, std::string_view> const translations[] =
++    {
++        {"Are you sure you want to remove this weapon speed upgrade? This cannot be undone!", "确定要移除该武器速度升级吗？此操作无法撤销！"},
++        {"Are you sure you want to remove this weapon upgrade? This cannot be undone!", "确定要移除该武器伤害升级吗？此操作无法撤销！"},
++        {"Are you sure you want to remove all upgrades? This cannot be undone!", "确定要移除全部升级吗？此操作无法撤销！"},
++        {"NOTHING ON THIS PAGE, ONLY EQUIPPED ITEMS WILL BE SHOWN", "本页没有内容，仅显示已装备的物品"},
++        {"NO REQUIREMENTS, CAN BE FREELY BOUGHT", "无需材料，可以免费购买"},
++        {"WILL REFUND EVERYTHING ON PURGE", "移除升级时将返还全部材料"},
++        {"Choose an upgraded item to purge:", "选择要移除升级的物品："},
++        {"Will receive after purge:", "移除升级后将获得："},
++        {"ITEM LEVEL won't increase, no upgrades to apply", "没有可应用的升级，物品等级不会提高"},
++        {"WEAPON DAMAGE UPGRADED BY ", "武器伤害已提高 "},
++        {"WEAPON SPEED UPGRADED BY ", "武器速度已提高 "},
++        {"Upgrading speed by ", "武器速度提高 "},
++        {"Upgrading damage by ", "武器伤害提高 "},
++        {"will decrease weapon swing delay", "将缩短武器攻击间隔"},
++        {"Upgrade ALL stats by ", "所有属性提高 "},
++        {"Item level increased by ", "物品等级提高 "},
++        {"Total items upgraded: ", "已升级物品总数："},
++        {"Total upgrades: ", "升级项目总数："},
++        {"Choose a weapon to upgrade its speed", "选择要提升攻击速度的武器"},
++        {"Choose a weapon to upgrade", "选择要提升伤害的武器"},
++        {"See upgraded weapons", "查看已升级的武器"},
++        {"MIN DAMAGE ", "最低伤害 "},
++        {"MAX DAMAGE ", "最高伤害 "},
++        {"ORIGINAL SPEED: ", "原始速度："},
++        {"CURRENT SPEED: ", "当前速度："},
++        {"WILL DECREASE TO: ", "将降低至："},
++        {"Damage upgraded by ", "伤害已提高 "},
++        {"Speed upgraded by ", "速度已提高 "},
++        {"Are you sure you want to upgrade the speed of this weapon?", "确定要提升这把武器的攻击速度吗？"},
++        {"Are you sure you want to upgrade this weapon?", "确定要提升这把武器的伤害吗？"},
++        {"Are you sure you want to upgrade?", "确定要购买这项升级吗？"},
++        {"Choose an item to upgrade (by stat, one-by-one)", "选择要升级的物品（逐项升级属性）"},
++        {"Choose an item to upgrade (all stats at once)", "选择要升级的物品（一次升级全部属性）"},
++        {"Purge upgrades", "移除升级"},
++        {"See upgraded items", "查看已升级物品"},
++        {"[Weapon damage upgrade system] ->", "［武器伤害升级］→"},
++        {"[Weapon speed upgrade system] ->", "［武器速度升级］→"},
++        {"Update visual cache", "刷新属性显示"},
++        {"Lock for database edit", "锁定系统以编辑数据库"},
++        {"The NPC will no longer be available to players until you release the lock with .item_upgrade reload command.",
++            "NPC 将暂时停止服务，直到你使用 .item_upgrade reload 命令解除锁定。"},
++        {"Item Upgrade data is being reloaded by an administrator, please retry.", "管理员正在重新加载装备升级数据，请稍后重试。"},
++        {"Upgrade could not be processed. This should not happen, unless the weapon is no longer available.", "无法完成升级，武器可能已不在原位置。"},
++        {"Upgrade could not be processed. This should not happen, unless the item is no longer available.", "无法完成升级，物品可能已不在原位置。"},
++        {"You do not meet the requirements to buy these upgrades.", "你不满足购买这些升级的条件。"},
++        {"You do not meet the requirements to buy this upgrade.", "你不满足购买此升级的条件。"},
++        {"Weapon is no longer available for speed upgrade.", "该武器已无法继续升级速度。"},
++        {"Weapon is no longer available for upgrade.", "该武器已无法继续升级伤害。"},
++        {"You already bought this weapon speed upgrade!", "你已经购买过这项武器速度升级！"},
++        {"You already bought this weapon upgrade!", "你已经购买过这项武器伤害升级！"},
++        {"Already at MAX rank for this stat and item.", "该物品的这项属性已经达到最高等级。"},
++        {"You must buy the previous upgrade first!", "你必须先购买前一级升级！"},
++        {"Weapon speed successfully upgraded!", "武器速度升级成功！"},
++        {"Weapon successfully upgraded!", "武器伤害升级成功！"},
++        {"Item successfully upgraded!", "物品升级成功！"},
++        {"Upgrade no longer available.", "该升级已不可用。"},
++        {"Weapon is no longer available.", "该武器已不在原位置。"},
++        {"Item is no longer available for upgrade.", "该物品已无法继续升级。"},
++        {"Item is no longer available.", "该物品已不在原位置。"},
++        {"This rank is not available for ", "此升级等级不适用于 "},
++        {"Can't refund copper, would be at gold limit.", "无法返还铜币，返还后将超过金币上限。"},
++        {"HAS STATS: ", "现有属性："},
++        {"ITEM LEVEL ", "物品等级 "},
++        {"UPGRADE FORBIDDEN", "禁止升级"},
++        {"UPGRADE ", "升级 "},
++        {" [CURRENT: ", "［当前："},
++        {"% increase", "% 提升"},
++        {"Requirements:", "所需材料："},
++        {"MONEY: ", "金币："},
++        {"HONOR: ", "荣誉："},
++        {"ARENA: ", "竞技场点数："},
++        {" points", "点"},
++        {"missing ", "缺少 "},
++        {" items", "件物品"},
++        {"IN PROGRESS", "未完成"},
++        {"INACTIVE", "未生效"},
++        {"PURCHASE ALL", "全部购买"},
++        {"PURCHASE", "购买"},
++        {"ALL REQUIREMENTS", "全部需求"},
++        {"REMOVE SPEED UPGRADE", "移除速度升级"},
++        {"REMOVE UPGRADE", "移除升级"},
++        {"PURGE UPGRADES", "移除全部升级"},
++        {"EQUIP ITEM", "装备物品"},
++        {"ACQUIRE RANK 1", "解锁等级 1"},
++        {"RANK ", "等级 "},
++        {"MAX", "最高"},
++        {"CURRENT", "当前"},
++        {"NOTHING TO PURGE", "没有可移除的升级"},
++        {"ITEM CAN'T BE UPGRADED", "该物品无法升级"},
++        {"NOTHING ON THIS PAGE", "本页没有内容"},
++        {"NOT AVAILABLE", "暂不可用"},
++        {"[Next] ->", "［下一页］→"},
++        {"<- [Back]", "←［返回］"},
++        {"<- [First Page]", "←［第一页］"},
++        {"Nevermind...", "暂时不用。"},
++        {"backpack", "主背包"},
++        {"bank bags", "银行背包"},
++        {"bags", "背包"},
++        {"equipped", "已装备"},
++        {"bank", "银行"},
++        {"Head", "头部"},
++        {"Neck", "颈部"},
++        {"Shoulders", "肩部"},
++        {"Shirt", "衬衣"},
++        {"Chest", "胸部"},
++        {"Waist", "腰部"},
++        {"Legs", "腿部"},
++        {"Feet", "脚部"},
++        {"Wrist", "手腕"},
++        {"Gloves", "手套"},
++        {"Finger", "手指"},
++        {"Trinket", "饰品"},
++        {"Back", "背部"},
++        {"Main Hand", "主手"},
++        {"Offhand", "副手"},
++        {"Ranged", "远程"},
++        {"Tabard", "战袍"},
++        {"Mana Regen", "法力回复"},
++        {"Mana", "法力值"},
++        {"Health", "生命值"},
++        {"Agility", "敏捷"},
++        {"Strength", "力量"},
++        {"Intellect", "智力"},
++        {"Spirit", "精神"},
++        {"Stamina", "耐力"},
++        {"Defense Rating", "防御等级"},
++        {"Dodge Rating", "躲闪等级"},
++        {"Parry Rating", "招架等级"},
++        {"Block Rating", "格挡等级"},
++        {"Hit Rating", "命中等级"},
++        {"Crit Rating", "暴击等级"},
++        {"Haste Rating", "急速等级"},
++        {"Resilience Rating", "韧性等级"},
++        {"Expertise", "精准等级"},
++        {"Ranged Attack Power", "远程攻击强度"},
++        {"Attack Power", "攻击强度"},
++        {"Armor Penetration", "护甲穿透"},
++        {"Spell Power", "法术强度"},
++        {"HP Regen", "生命回复"},
++        {"Spell Penetration", "法术穿透"},
++        {"Block Value", "格挡值"},
++        {"unknown", "未知"}
++    };
++
++    for (auto const& [english, chinese] : translations)
++    {
++        std::size_t position = 0;
++        while ((position = text.find(english, position)) != std::string::npos)
++        {
++            text.replace(position, english.size(), chinese.data(), chinese.size());
++            position += chinese.size();
++        }
++    }
++
++    return text;
++}
++
+ bool ItemUpgrade::IsAllowedStatType(uint32 statType) const
+ {
+     return FindInContainer(allowedStats, statType) != nullptr;
+@@ -660,7 +825,7 @@ bool ItemUpgrade::ValidateReq(uint32 id, UpgradeStatReqType reqType, float val1,
+ 
+ /*static*/ void ItemUpgrade::SendMessage(const Player* player, const std::string& message)
+ {
+-    ChatHandler(player->GetSession()).SendSysMessage(message);
++    ChatHandler(player->GetSession()).SendSysMessage(LocalizeText(player, message));
+ }
+ 
+ void ItemUpgrade::PagedData::Reset()
+@@ -885,7 +1050,8 @@ bool ItemUpgrade::_AddPagedData(Player* player, const PagedData& pagedData, uint
+                 if (i < statTypes.size() - 1)
+                     ossStatTypes << ", ";
+             }
+-            AddGossipItemFor(player, GOSSIP_ICON_CHAT, ossStatTypes.str(), GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
++            AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, ossStatTypes.str()), GOSSIP_SENDER_MAIN + 2,
++                GOSSIP_ACTION_INFO_DEF + page);
+         }
+         else if (pagedData.type == PAGED_DATA_TYPE_REQS)
+         {
+@@ -913,8 +1079,10 @@ bool ItemUpgrade::_AddPagedData(Player* player, const PagedData& pagedData, uint
+             itemLevel = CalculateItemLevel(player, item);
+             ilvloss << " [CURRENT: " << itemLevel.second << "]";
+             
+-            AddGossipItemFor(player, GOSSIP_ICON_CHAT, oss.str(), GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
+-            AddGossipItemFor(player, GOSSIP_ICON_CHAT, ilvloss.str(), GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
++            AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, oss.str()), GOSSIP_SENDER_MAIN + 2,
++                GOSSIP_ACTION_INFO_DEF + page);
++            AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, ilvloss.str()), GOSSIP_SENDER_MAIN + 2,
++                GOSSIP_ACTION_INFO_DEF + page);
+         }
+         else if (pagedData.type == PAGED_DATA_TYPE_UPGRADED_ITEMS_STATS)
+         {
+@@ -926,14 +1094,16 @@ bool ItemUpgrade::_AddPagedData(Player* player, const PagedData& pagedData, uint
+             oss << " [|cffb50505" << itemLevel.first << "|r --> ";
+             oss << " |cff056e3a" << itemLevel.second << "|r]";
+ 
+-            AddGossipItemFor(player, GOSSIP_ICON_CHAT, oss.str(), GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
++            AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, oss.str()), GOSSIP_SENDER_MAIN + 2,
++                GOSSIP_ACTION_INFO_DEF + page);
+ 
+             const UpgradeStat* weaponUpgrade = FindUpgradeForWeapon(characterWeaponUpgradeData, player, item);
+             if (weaponUpgrade != nullptr)
+             {
+                 std::ostringstream wuoss;
+                 wuoss << "|cff056e3aWEAPON DAMAGE UPGRADED BY " << FormatFloat(weaponUpgrade->statModPct) << "%|r";
+-                AddGossipItemFor(player, GOSSIP_ICON_CHAT, wuoss.str(), GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
++                AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, wuoss.str()), GOSSIP_SENDER_MAIN + 2,
++                    GOSSIP_ACTION_INFO_DEF + page);
+             }
+ 
+             const UpgradeStat* weaponSpeedUpgrade = FindUpgradeForWeapon(characterWeaponSpeedUpgradeData, player, item);
+@@ -941,11 +1111,13 @@ bool ItemUpgrade::_AddPagedData(Player* player, const PagedData& pagedData, uint
+             {
+                 std::ostringstream wuoss;
+                 wuoss << "|cff056e3aWEAPON SPEED UPGRADED BY " << FormatFloat(weaponSpeedUpgrade->statModPct) << "%|r";
+-                AddGossipItemFor(player, GOSSIP_ICON_CHAT, wuoss.str(), GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
++                AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, wuoss.str()), GOSSIP_SENDER_MAIN + 2,
++                    GOSSIP_ACTION_INFO_DEF + page);
+             }
+ 
+             if (!item->IsEquipped())
+-                AddGossipItemFor(player, GOSSIP_ICON_BATTLE, "[EQUIP ITEM]", GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1);
++                AddGossipItemFor(player, GOSSIP_ICON_BATTLE, LocalizeText(player, "[EQUIP ITEM]"), GOSSIP_SENDER_MAIN + 1,
++                    GOSSIP_ACTION_INFO_DEF + 1);
+         }
+         else if (pagedData.type == PAGED_DATA_TYPE_STAT_UPGRADE_BULK)
+         {
+@@ -961,12 +1133,15 @@ bool ItemUpgrade::_AddPagedData(Player* player, const PagedData& pagedData, uint
+                 oss << " [CURRENT: " << currentIlvl.second << "]";
+             }
+ 
+-            AddGossipItemFor(player, GOSSIP_ICON_CHAT, oss.str(), GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
++            AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, oss.str()), GOSSIP_SENDER_MAIN + 2,
++                GOSSIP_ACTION_INFO_DEF + page);
+         }
+     }
+     else if (pagedData.type == PAGED_DATA_TYPE_UPGRADED_ITEMS)
+     {
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Total items upgraded: " + Acore::ToString(pagedData.data.size()), GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT,
++            LocalizeText(player, "Total items upgraded: " + Acore::ToString(pagedData.data.size())),
++            GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
+ 
+         uint32 totalUpgrades = 0;
+         for (const Identifier* idnt : pagedData.data)
+@@ -977,15 +1152,18 @@ bool ItemUpgrade::_AddPagedData(Player* player, const PagedData& pagedData, uint
+                 totalUpgrades += FindUpgradesForItem(player, item).size();
+         }
+ 
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Total upgrades: " + Acore::ToString(totalUpgrades), GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, "Total upgrades: " + Acore::ToString(totalUpgrades)),
++            GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
+     }
+     else if (pagedData.type == PAGED_DATA_TYPE_ITEMS_FOR_PURGE)
+     {
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "|cffb50505PURGE UPGRADES|r", GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, "|cffb50505PURGE UPGRADES|r"),
++            GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
+         const ItemTemplate* proto = sObjectMgr->GetItemTemplate((uint32)GetIntConfig(CONFIG_ITEM_UPGRADE_PURGE_TOKEN));
+         if (proto != nullptr)
+         {
+-            AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Will receive after purge:", GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
++            AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, "Will receive after purge:"),
++                GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
+ 
+             std::ostringstream oss;
+             oss << ItemIcon(proto);
+@@ -994,43 +1172,68 @@ bool ItemUpgrade::_AddPagedData(Player* player, const PagedData& pagedData, uint
+             AddGossipItemFor(player, GOSSIP_ICON_VENDOR, oss.str(), GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
+         }
+         if (GetBoolConfig(CONFIG_ITEM_UPGRADE_REFUND_ALL_ON_PURGE))
+-            AddGossipItemFor(player, GOSSIP_ICON_CHAT, "|cff056e3aWILL REFUND EVERYTHING ON PURGE|r", GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Choose an upgraded item to purge:", GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
++            AddGossipItemFor(player, GOSSIP_ICON_CHAT,
++                LocalizeText(player, "|cff056e3aWILL REFUND EVERYTHING ON PURGE|r"), GOSSIP_SENDER_MAIN + 2,
++                GOSSIP_ACTION_INFO_DEF + page);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, "Choose an upgraded item to purge:"),
++            GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page);
+     }
+ 
+     for (uint32 i = lowIndex; i <= highIndex; i++)
+     {
+         const Identifier* identifier = data[i];
+         if (pagedData.type != PAGED_DATA_TYPE_ITEMS_FOR_PURGE)
+-            AddGossipItemFor(player, identifier->optionIcon, identifier->uiName, GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + identifier->id);
++            AddGossipItemFor(player, identifier->optionIcon, LocalizeText(player, identifier->uiName),
++                GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + identifier->id);
+         else
+-            AddGossipItemFor(player, identifier->optionIcon, identifier->uiName, GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + identifier->id, "Are you sure you want to remove all upgrades? This cannot be undone!", 0, false);
++            AddGossipItemFor(player, identifier->optionIcon, LocalizeText(player, identifier->uiName),
++                GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + identifier->id,
++                LocalizeText(player, "Are you sure you want to remove all upgrades? This cannot be undone!"), 0, false);
+     }
+ 
+     if (pagedData.type == PAGED_DATA_TYPE_REQS)
+-        AddGossipItemFor(player, GOSSIP_ICON_TRAINER, (MeetsRequirement(player, pagedData.upgradeStat, item) ? "|cff056e3a[PURCHASE]|r" : "|cffb50505[PURCHASE]|r"), GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1, "Are you sure you want to upgrade?", 0, false);
++        AddGossipItemFor(player, GOSSIP_ICON_TRAINER, LocalizeText(player,
++            MeetsRequirement(player, pagedData.upgradeStat, item) ? "|cff056e3a[PURCHASE]|r" : "|cffb50505[PURCHASE]|r"),
++            GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1,
++            LocalizeText(player, "Are you sure you want to upgrade?"), 0, false);
+ 
+     if (pagedData.type == PAGED_DATA_TYPE_WEAPON_UPGRADE_PERC_INFO)
+-        AddGossipItemFor(player, GOSSIP_ICON_TRAINER, (MeetsWeaponUpgradeRequirement(player) ? "|cff056e3a[UPGRADE]|r" : "|cffb50505[UPGRADE]|r"), GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1, "Are you sure you want to upgrade this weapon?", 0, false);
++        AddGossipItemFor(player, GOSSIP_ICON_TRAINER, LocalizeText(player,
++            MeetsWeaponUpgradeRequirement(player) ? "|cff056e3a[UPGRADE]|r" : "|cffb50505[UPGRADE]|r"),
++            GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1,
++            LocalizeText(player, "Are you sure you want to upgrade this weapon?"), 0, false);
+ 
+     if (pagedData.type == PAGED_DATA_TYPE_WEAPON_SPEED_UPGRADE_PERC_INFO)
+-        AddGossipItemFor(player, GOSSIP_ICON_TRAINER, (MeetsWeaponSpeedUpgradeRequirement(player) ? "|cff056e3a[UPGRADE]|r" : "|cffb50505[UPGRADE]|r"), GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1, "Are you sure you want to upgrade the speed of this weapon?", 0, false);
++        AddGossipItemFor(player, GOSSIP_ICON_TRAINER, LocalizeText(player,
++            MeetsWeaponSpeedUpgradeRequirement(player) ? "|cff056e3a[UPGRADE]|r" : "|cffb50505[UPGRADE]|r"),
++            GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1,
++            LocalizeText(player, "Are you sure you want to upgrade the speed of this weapon?"), 0, false);
+ 
+     if (!upgrades.empty())
+     {
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "[ALL REQUIREMENTS]", GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, "[ALL REQUIREMENTS]"), GOSSIP_SENDER_MAIN + 1,
++            GOSSIP_ACTION_INFO_DEF + 1);
+         StatRequirementContainer reqs = BuildBulkRequirements(upgrades, item);
+-        AddGossipItemFor(player, GOSSIP_ICON_TRAINER, (MeetsRequirement(player, &reqs) ? "|cff056e3a[PURCHASE ALL]|r" : "|cffb50505[PURCHASE ALL]|r"), GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 2, "Are you sure you want to upgrade?", 0, false);
++        AddGossipItemFor(player, GOSSIP_ICON_TRAINER, LocalizeText(player,
++            MeetsRequirement(player, &reqs) ? "|cff056e3a[PURCHASE ALL]|r" : "|cffb50505[PURCHASE ALL]|r"),
++            GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 2,
++            LocalizeText(player, "Are you sure you want to upgrade?"), 0, false);
+     }
+ 
+     if (pagedData.type == PAGED_DATA_TYPE_WEAPON_UPGRADE_ITEMS_CHECK_INFO)
+-        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "|cffb50505REMOVE UPGRADE|r", GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1, "Are you sure you want to remove this weapon upgrade? This cannot be undone!", 0, false);
++        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, LocalizeText(player, "|cffb50505REMOVE UPGRADE|r"),
++            GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1,
++            LocalizeText(player, "Are you sure you want to remove this weapon upgrade? This cannot be undone!"), 0, false);
+ 
+     if (pagedData.type == PAGED_DATA_TYPE_WEAPON_SPEED_UPGRADE_ITEMS_CHECK_INFO)
+-        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "|cffb50505REMOVE SPEED UPGRADE|r", GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1, "Are you sure you want to remove this weapon speed upgrade? This cannot be undone!", 0, false);
++        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, LocalizeText(player, "|cffb50505REMOVE SPEED UPGRADE|r"),
++            GOSSIP_SENDER_MAIN + 1, GOSSIP_ACTION_INFO_DEF + 1,
++            LocalizeText(player, "Are you sure you want to remove this weapon speed upgrade? This cannot be undone!"), 0,
++            false);
+ 
+     if (page + 1 < pagedData.totalPages)
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "[Next] ->", GOSSIP_SENDER_MAIN + 2, GOSSIP_ACTION_INFO_DEF + page + 1);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, "[Next] ->"), GOSSIP_SENDER_MAIN + 2,
++            GOSSIP_ACTION_INFO_DEF + page + 1);
+ 
+     uint32 pageZeroSender = GOSSIP_SENDER_MAIN;
+     if (pagedData.type == PAGED_DATA_TYPE_STATS)
+@@ -1066,7 +1269,9 @@ bool ItemUpgrade::_AddPagedData(Player* player, const PagedData& pagedData, uint
+     else if (pagedData.type == PAGED_DATA_TYPE_WEAPON_SPEED_UPGRADE_ITEMS_CHECK_INFO)
+         pageZeroSender += 24;
+ 
+-    AddGossipItemFor(player, GOSSIP_ICON_CHAT, "<- [Back]", page == 0 ? pageZeroSender : GOSSIP_SENDER_MAIN + 2, page == 0 ? GOSSIP_ACTION_INFO_DEF : GOSSIP_ACTION_INFO_DEF + page - 1);
++    AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, "<- [Back]"),
++        page == 0 ? pageZeroSender : GOSSIP_SENDER_MAIN + 2,
++        page == 0 ? GOSSIP_ACTION_INFO_DEF : GOSSIP_ACTION_INFO_DEF + page - 1);
+ 
+     return true;
+ }
+@@ -1096,7 +1301,8 @@ void ItemUpgrade::NoPagedData(Player* player, const PagedData& pagedData) const
+ {
+     if (pagedData.type == PAGED_DATA_TYPE_ITEMS || pagedData.type == PAGED_DATA_TYPE_UPGRADED_ITEMS || pagedData.type == PAGED_DATA_TYPE_ITEMS_BULK || pagedData.type == PAGED_DATA_TYPE_WEAPON_UPGRADE_ITEMS
+         || pagedData.type == PAGED_DATA_TYPE_WEAPON_UPGRADE_ITEMS_CHECK || pagedData.type == PAGED_DATA_TYPE_WEAPON_UPGRADE_ITEMS_CHECK_INFO)
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "|cffb50505NOTHING ON THIS PAGE|r", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, "|cffb50505NOTHING ON THIS PAGE|r"),
++            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+     else if (pagedData.type == PAGED_DATA_TYPE_STATS || pagedData.type == PAGED_DATA_TYPE_STATS_BULK || pagedData.type == PAGED_DATA_TYPE_STAT_UPGRADE_BULK
+         || pagedData.type == PAGED_DATA_TYPE_WEAPON_UPGRADE_PERCS || pagedData.type == PAGED_DATA_TYPE_WEAPON_UPGRADE_PERC_INFO)
+     {
+@@ -1104,13 +1310,18 @@ void ItemUpgrade::NoPagedData(Player* player, const PagedData& pagedData) const
+         bool validItem = pagedData.type == PAGED_DATA_TYPE_WEAPON_UPGRADE_PERCS || pagedData.type == PAGED_DATA_TYPE_WEAPON_UPGRADE_PERC_INFO ? IsValidWeaponForUpgrade(item, player) : IsValidItemForUpgrade(item, player);
+         if (validItem)
+             AddGossipItemFor(player, GOSSIP_ICON_VENDOR, ItemLinkForUI(item, player), GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "|cffb50505ITEM CAN'T BE UPGRADED|r", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, "|cffb50505ITEM CAN'T BE UPGRADED|r"),
++            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+     }
+     else if (pagedData.type == PAGED_DATA_TYPE_ITEMS_FOR_PURGE)
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "|cffb50505NOTHING TO PURGE|r", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, "|cffb50505NOTHING TO PURGE|r"),
++            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+     else if (pagedData.type == PAGED_DATA_TYPE_WEAPON_SPEED_ITEMS)
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "|cffb50505NOTHING ON THIS PAGE, ONLY EQUIPPED ITEMS WILL BE SHOWN|r", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+-    AddGossipItemFor(player, GOSSIP_ICON_CHAT, "<- [First Page]", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT,
++            LocalizeText(player, "|cffb50505NOTHING ON THIS PAGE, ONLY EQUIPPED ITEMS WILL BE SHOWN|r"),
++            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
++    AddGossipItemFor(player, GOSSIP_ICON_CHAT, LocalizeText(player, "<- [First Page]"), GOSSIP_SENDER_MAIN,
++        GOSSIP_ACTION_INFO_DEF);
+ }
+ 
+ bool ItemUpgrade::TakePagedDataAction(Player* player, Creature* creature, uint32 action)
+diff --git a/src/item_upgrade.h b/src/item_upgrade.h
+index 5bd478d..a84ce34 100644
+--- a/src/item_upgrade.h
++++ b/src/item_upgrade.h
+@@ -297,6 +297,7 @@ public:
+     static std::string ItemNameWithLocale(const Player* player, const ItemTemplate* itemTemplate, int32 randomPropertyId);
+     static std::string ItemLink(const Player* player, const ItemTemplate* itemTemplate, int32 randomPropertyId);
+     static std::string ItemLink(const Player* player, const Item* item);
++    static std::string LocalizeText(const Player* player, std::string text);
+     static void SendMessage(const Player* player, const std::string& message);
+ private:
+     static constexpr int VISUAL_FEEDBACK_SPELL_ID = 46331;
+diff --git a/src/npc_item_upgrade.cpp b/src/npc_item_upgrade.cpp
+index f773d30..eae8eca 100644
+--- a/src/npc_item_upgrade.cpp
++++ b/src/npc_item_upgrade.cpp
+@@ -30,7 +30,7 @@ private:
+             validItem = sItemUpgrade->IsValidItemForUpgrade(item, player);
+         if (!validItem)
+         {
+-            ItemUpgrade::SendMessage(player, "Item is no longer available for upgrade.");
++            ItemUpgrade::SendMessage(player, ItemUpgrade::LocalizeText(player, "Item is no longer available for upgrade."));
+             return nullptr;
+         }
+ 
+@@ -40,9 +40,12 @@ private:
+     bool AddUpgradeWeaponsSubmenu(Player* player, Creature* creature)
+     {
+         ClearGossipMenuFor(player);
+-        AddGossipItemFor(player, GOSSIP_ICON_BATTLE, "Choose a weapon to upgrade", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 9);
+-        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "See upgraded weapons", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 10);
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "<- [Back]", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
++        AddGossipItemFor(player, GOSSIP_ICON_BATTLE, ItemUpgrade::LocalizeText(player, "Choose a weapon to upgrade"),
++            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 9);
++        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, ItemUpgrade::LocalizeText(player, "See upgraded weapons"),
++            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 10);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, ItemUpgrade::LocalizeText(player, "<- [Back]"), GOSSIP_SENDER_MAIN,
++            GOSSIP_ACTION_INFO_DEF);
+         SendGossipMenuFor(player, DEFAULT_GOSSIP_MESSAGE, creature->GetGUID());
+         return true;
+     }
+@@ -50,9 +53,13 @@ private:
+     bool AddUpgradeWeaponSpeedSubmenu(Player* player, Creature* creature)
+     {
+         ClearGossipMenuFor(player);
+-        AddGossipItemFor(player, GOSSIP_ICON_BATTLE, "Choose a weapon to upgrade its speed", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 12);
+-        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "See upgraded weapons", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 13);
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "<- [Back]", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
++        AddGossipItemFor(player, GOSSIP_ICON_BATTLE,
++            ItemUpgrade::LocalizeText(player, "Choose a weapon to upgrade its speed"), GOSSIP_SENDER_MAIN,
++            GOSSIP_ACTION_INFO_DEF + 12);
++        AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, ItemUpgrade::LocalizeText(player, "See upgraded weapons"),
++            GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 13);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, ItemUpgrade::LocalizeText(player, "<- [Back]"), GOSSIP_SENDER_MAIN,
++            GOSSIP_ACTION_INFO_DEF);
+         SendGossipMenuFor(player, DEFAULT_GOSSIP_MESSAGE, creature->GetGUID());
+         return true;
+     }
+@@ -65,31 +72,49 @@ public:
+     {
+         if (sItemUpgrade->GetReloading())
+         {
+-            ItemUpgrade::SendMessage(player, "Item Upgrade data is being reloaded by an administrator, please retry.");
++            ItemUpgrade::SendMessage(player,
++                ItemUpgrade::LocalizeText(player, "Item Upgrade data is being reloaded by an administrator, please retry."));
+             return CloseGossip(player);
+         }
+ 
+         sItemUpgrade->GetPagedData(player).reloaded = false;
+ 
+         if (!sItemUpgrade->GetBoolConfig(CONFIG_ITEM_UPGRADE_ENABLED))
+-            AddGossipItemFor(player, GOSSIP_ICON_CHAT, "|cffb50505NOT AVAILABLE|r", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
++            AddGossipItemFor(player, GOSSIP_ICON_CHAT, ItemUpgrade::LocalizeText(player, "|cffb50505NOT AVAILABLE|r"),
++                GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
+         else
+         {
+-            AddGossipItemFor(player, GOSSIP_ICON_MONEY_BAG, "Choose an item to upgrade (by stat, one-by-one)", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
+-            AddGossipItemFor(player, GOSSIP_ICON_MONEY_BAG, "Choose an item to upgrade (all stats at once)", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 7);
++            AddGossipItemFor(player, GOSSIP_ICON_MONEY_BAG,
++                ItemUpgrade::LocalizeText(player, "Choose an item to upgrade (by stat, one-by-one)"), GOSSIP_SENDER_MAIN,
++                GOSSIP_ACTION_INFO_DEF + 2);
++            AddGossipItemFor(player, GOSSIP_ICON_MONEY_BAG,
++                ItemUpgrade::LocalizeText(player, "Choose an item to upgrade (all stats at once)"), GOSSIP_SENDER_MAIN,
++                GOSSIP_ACTION_INFO_DEF + 7);
+             if (sItemUpgrade->GetBoolConfig(CONFIG_ITEM_UPGRADE_ALLOW_PURGE))
+-                AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Purge upgrades", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 6);
+-            AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "See upgraded items", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
++                AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, ItemUpgrade::LocalizeText(player, "Purge upgrades"),
++                    GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 6);
++            AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, ItemUpgrade::LocalizeText(player, "See upgraded items"),
++                GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 3);
+             if (sItemUpgrade->GetBoolConfig(CONFIG_ITEM_UPGRADE_WEAPON_DAMAGE))
+-                AddGossipItemFor(player, GOSSIP_ICON_BATTLE, "[Weapon damage upgrade system] ->", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 8);
++                AddGossipItemFor(player, GOSSIP_ICON_BATTLE,
++                    ItemUpgrade::LocalizeText(player, "[Weapon damage upgrade system] ->"), GOSSIP_SENDER_MAIN,
++                    GOSSIP_ACTION_INFO_DEF + 8);
+             if (sItemUpgrade->GetBoolConfig(CONFIG_ITEM_UPGRADE_WEAPON_SPEED))
+-                AddGossipItemFor(player, GOSSIP_ICON_BATTLE, "[Weapon speed upgrade system] ->", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 11);
+-            AddGossipItemFor(player, GOSSIP_ICON_BATTLE, "Update visual cache", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
++                AddGossipItemFor(player, GOSSIP_ICON_BATTLE,
++                    ItemUpgrade::LocalizeText(player, "[Weapon speed upgrade system] ->"), GOSSIP_SENDER_MAIN,
++                    GOSSIP_ACTION_INFO_DEF + 11);
++            AddGossipItemFor(player, GOSSIP_ICON_BATTLE, ItemUpgrade::LocalizeText(player, "Update visual cache"),
++                GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 4);
+ 
+             if (player->GetSession()->GetSecurity() == SEC_ADMINISTRATOR)
+-                AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1, "Lock for database edit", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 5, "The NPC will no longer be available to players until you release the lock with .item_upgrade reload command.", 0, false);
++                AddGossipItemFor(player, GOSSIP_ICON_INTERACT_1,
++                    ItemUpgrade::LocalizeText(player, "Lock for database edit"), GOSSIP_SENDER_MAIN,
++                    GOSSIP_ACTION_INFO_DEF + 5, ItemUpgrade::LocalizeText(player,
++                        "The NPC will no longer be available to players until you release the lock with .item_upgrade reload command."),
++                    0, false);
+         }
+-        AddGossipItemFor(player, GOSSIP_ICON_CHAT, "Nevermind...", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
++        AddGossipItemFor(player, GOSSIP_ICON_CHAT, ItemUpgrade::LocalizeText(player, "Nevermind..."), GOSSIP_SENDER_MAIN,
++            GOSSIP_ACTION_INFO_DEF + 1);
+         SendGossipMenuFor(player, DEFAULT_GOSSIP_MESSAGE, creature->GetGUID());
+         return true;
+     }
+@@ -99,7 +124,8 @@ public:
+         ItemUpgrade::PagedData& pagedData = sItemUpgrade->GetPagedData(player);
+         if (sItemUpgrade->GetReloading() || pagedData.reloaded)
+         {
+-            ItemUpgrade::SendMessage(player, "Item Upgrade data is being reloaded by an administrator, please retry.");
++            ItemUpgrade::SendMessage(player,
++                ItemUpgrade::LocalizeText(player, "Item Upgrade data is being reloaded by an administrator, please retry."));
+             return CloseGossip(player, false);
+         }
+ 
